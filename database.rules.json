@@ -1,0 +1,88 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "reels": {
+      "$reelId": {
+        ".read": "data.child('visibility').val() == 'public' || !data.hasChild('visibility') || (auth != null && (data.child('authorId').val() == auth.uid || data.child('authorUid').val() == auth.uid))",
+        ".write": "auth != null && ((!data.exists() && (newData.child('authorId').val() == auth.uid || newData.child('authorUid').val() == auth.uid)) || (data.exists() && (data.child('authorId').val() == auth.uid || data.child('authorUid').val() == auth.uid) && (!newData.exists() || newData.child('authorId').val() == auth.uid || newData.child('authorUid').val() == auth.uid)))",
+        ".validate": "!newData.exists() || ((newData.hasChildren(['id', 'authorId', 'secure_url', 'public_id', 'visibility', 'createdAt']) && newData.child('id').val() == $reelId && newData.child('secure_url').isString() && newData.child('secure_url').val().beginsWith('https://') && newData.child('public_id').isString() && newData.child('public_id').val().length > 0 && (newData.child('visibility').val() == 'public' || newData.child('visibility').val() == 'friends' || newData.child('visibility').val() == 'private') && newData.child('createdAt').isNumber()) || (newData.hasChildren(['authorUid', 'authorName', 'videoUrl']) && newData.child('authorUid').val() == auth.uid && newData.child('videoUrl').isString() && newData.child('videoUrl').val().beginsWith('https://')))"
+      }
+    },
+    "users": {
+      "$uid": {
+        "profile": {
+          ".read": true,
+          ".write": "auth != null && auth.uid == $uid",
+          ".validate": "!newData.exists() || ((!newData.hasChild('coverUrl') || (newData.child('coverUrl').isString() && (newData.child('coverUrl').val() == '' || newData.child('coverUrl').val().beginsWith('https://')))) && (!newData.hasChild('bannerUrl') || (newData.child('bannerUrl').isString() && (newData.child('bannerUrl').val() == '' || newData.child('bannerUrl').val().beginsWith('https://')))))"
+        },
+        "videos": {
+          ".read": "auth != null && auth.uid == $uid",
+          "$reelId": {
+            ".write": "auth != null && auth.uid == $uid",
+            ".validate": "!newData.exists() || (newData.hasChildren(['secure_url', 'public_id', 'createdAt']) && newData.child('secure_url').isString() && newData.child('secure_url').val().beginsWith('https://') && newData.child('public_id').isString() && newData.child('public_id').val().length > 0 && newData.child('createdAt').isNumber())"
+          }
+        },
+        "security": {
+          ".read": "auth != null && auth.uid == $uid",
+          ".write": "auth != null && auth.uid == $uid",
+          ".validate": "!newData.exists() || (newData.hasChildren(['twoFactorEnabled', 'country', 'idType', 'verificationStatus', 'updatedAt']) && newData.child('twoFactorEnabled').isBoolean() && newData.child('country').isString() && newData.child('country').val().length <= 80 && newData.child('idType').isString() && (newData.child('idType').val() == '' || newData.child('idType').val() == 'driving_licence' || newData.child('idType').val() == 'passport' || newData.child('idType').val() == 'pan_card' || newData.child('idType').val() == 'voter_id') && (newData.child('verificationStatus').val() == 'not_started' || newData.child('verificationStatus').val() == 'in_progress' || newData.child('verificationStatus').val() == 'confirmed') && newData.child('updatedAt').isNumber())"
+        },
+        "vlogs": {
+          ".read": "auth != null && auth.uid == $uid",
+          "$vlogId": {
+            ".write": "auth != null && auth.uid == $uid",
+            ".validate": "!newData.exists() || (newData.hasChildren(['postType', 'title', 'videoUrl', 'sourceType', 'aspectRatio', 'createdAt']) && newData.child('postType').val() == 'vlog' && newData.child('title').isString() && newData.child('title').val().length >= 1 && newData.child('title').val().length <= 160 && newData.child('videoUrl').isString() && newData.child('videoUrl').val().beginsWith('https://') && (newData.child('sourceType').val() == 'cloudinary' || newData.child('sourceType').val() == 'external_url') && newData.child('aspectRatio').isString() && newData.child('aspectRatio').val().length <= 20 && newData.child('createdAt').isNumber())"
+          }
+        },
+        "uploads": {
+          ".read": "auth != null && auth.uid == $uid",
+          "$uploadId": {
+            ".write": "auth != null && auth.uid == $uid",
+            ".validate": "!newData.exists() || (newData.hasChildren(['authorUid', 'mediaType', 'mediaUrl', 'sourceType', 'createdAt']) && newData.child('authorUid').val() == $uid && (newData.child('mediaType').val() == 'image' || newData.child('mediaType').val() == 'video') && newData.child('mediaUrl').isString() && newData.child('mediaUrl').val().beginsWith('https://') && (newData.child('sourceType').val() == 'cloudinary' || newData.child('sourceType').val() == 'external_url') && newData.child('createdAt').isNumber())"
+          }
+        },
+        "savedReels": {
+          ".read": "auth != null && auth.uid == $uid",
+          "$reelId": {
+            ".write": "auth != null && auth.uid == $uid",
+            ".validate": "!newData.exists() || newData.isBoolean() || newData.isNumber()"
+          }
+        },
+        "reelPrefs": {
+          ".read": "auth != null && auth.uid == $uid",
+          "$reelId": {
+            ".write": "auth != null && auth.uid == $uid"
+          }
+        }
+      }
+    },
+    "creators": {
+      "$uid": {
+        "dashboard": {
+          ".read": "auth != null && auth.uid == $uid",
+          ".write": "auth != null && auth.uid == $uid"
+        },
+        "earnings": {
+          ".read": "auth != null && auth.uid == $uid",
+          ".write": false
+        }
+      }
+    },
+    "vlogs": {
+      "$vlogId": {
+        ".read": true,
+        ".write": "auth != null && ((!data.exists() && newData.child('authorId').val() == auth.uid) || (data.exists() && data.child('authorId').val() == auth.uid && (!newData.exists() || newData.child('authorId').val() == auth.uid)))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['authorId', 'postType', 'title', 'videoUrl', 'sourceType', 'aspectRatio', 'createdAt']) && newData.child('postType').val() == 'vlog' && newData.child('title').isString() && newData.child('title').val().length >= 1 && newData.child('title').val().length <= 160 && newData.child('videoUrl').isString() && newData.child('videoUrl').val().beginsWith('https://') && (newData.child('sourceType').val() == 'cloudinary' || newData.child('sourceType').val() == 'external_url') && newData.child('aspectRatio').isString() && newData.child('aspectRatio').val().length <= 20 && newData.child('createdAt').isNumber())"
+      }
+    },
+    "posts": {
+      ".read": true,
+      ".indexOn": ["createdAt"],
+      "$postId": {
+        ".write": "auth != null && ((!data.exists() && newData.child('authorUid').val() == auth.uid) || (data.exists() && data.child('authorUid').val() == auth.uid && (!newData.exists() || newData.child('authorUid').val() == auth.uid)))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['authorUid', 'authorName', 'authorAvatar', 'mediaUrl', 'postType', 'caption', 'createdAt']) && newData.child('authorUid').isString() && newData.child('authorUid').val() == auth.uid && newData.child('authorName').isString() && newData.child('authorName').val().length >= 1 && newData.child('authorName').val().length <= 100 && newData.child('authorAvatar').isString() && (newData.child('authorAvatar').val() == '' || newData.child('authorAvatar').val().beginsWith('https://')) && newData.child('mediaUrl').isString() && (newData.child('mediaUrl').val() == '' || newData.child('mediaUrl').val().beginsWith('https://')) && newData.child('postType').isString() && newData.child('postType').val().length >= 1 && newData.child('postType').val().length <= 20 && newData.child('caption').isString() && newData.child('caption').val().length <= 1200 && newData.child('createdAt').isNumber())"
+      }
+    }
+  }
+}

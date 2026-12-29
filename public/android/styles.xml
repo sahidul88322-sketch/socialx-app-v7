@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Place at: android/app/src/main/res/values/styles.xml -->
+    <style name="Theme.SocialX" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <!-- Always show the Android Status Bar -->
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowTranslucentStatus">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+
+        <!-- White Status Bar background with crisp black icons and text (like Facebook) -->
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+
+        <!-- Prevent app content from drawing behind the Status Bar -->
+        <item name="android:fitsSystemWindows">true</item>
+
+        <!-- Clean light navigation bar -->
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

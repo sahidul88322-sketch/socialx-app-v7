@@ -1,0 +1,6 @@
+{
+  "name": "SocialX",
+  "description": "SocialX Web — Share short videos in Reels, connect with creators, chat in real time, and stay updated with live notifications.",
+  "requestFramePermissions": ["camera", "microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
