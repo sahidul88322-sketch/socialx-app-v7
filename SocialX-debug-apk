@@ -1,0 +1,249 @@
+name: Build SocialX APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Setup Capacitor Android
+        run: |
+          npm install @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
+          npx cap init SocialX com.socialx.app --web-dir=dist || true
+          npx cap add android || true
+          npx cap copy android
+
+      - name: Apply SocialX Permissions, White Status Bar & Launcher Icon
+        run: |
+          python3 - <<'PYEOF'
+          import os, re, glob
+
+          # 1. Inject all 9 SocialX permission groups + optional hardware features into AndroidManifest.xml
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              manifest = f.read()
+
+          permissions_xml = """
+              <!-- SocialX Permissions (Android 13/14+ ready) -->
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+              <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+              <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.READ_CONTACTS" />
+              <uses-permission android:name="android.permission.READ_CALENDAR" />
+              <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+              <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+              <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+              <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+              <uses-feature android:name="android.hardware.camera" android:required="false" />
+              <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+              <uses-feature android:name="android.hardware.microphone" android:required="false" />
+              <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+              <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+          """
+
+          if "android.permission.POST_NOTIFICATIONS" not in manifest:
+              manifest = re.sub(
+                  r'(<uses-permission[^>]*android\.permission\.INTERNET[^>]*/>)',
+                  r'\1\n' + permissions_xml,
+                  manifest,
+                  count=1,
+              )
+              if "android.permission.POST_NOTIFICATIONS" not in manifest:
+                  manifest = manifest.replace("</manifest>", permissions_xml + "\n</manifest>")
+
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              f.write(manifest)
+
+          # 2. Apply Facebook-style white Status Bar with black icons in styles.xml
+          styles_path = "android/app/src/main/res/values/styles.xml"
+          if os.path.exists(styles_path):
+              with open(styles_path, "r", encoding="utf-8") as f:
+                  styles = f.read()
+
+              status_bar_items = """
+                  <item name="android:windowFullscreen">false</item>
+                  <item name="android:windowTranslucentStatus">false</item>
+                  <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+                  <item name="android:statusBarColor">#FFFFFF</item>
+                  <item name="android:windowLightStatusBar">true</item>
+                  <item name="android:navigationBarColor">#FFFFFF</item>
+                  <item name="android:windowLightNavigationBar">true</item>
+                  <item name="android:fitsSystemWindows">true</item>
+              """
+              if "android:statusBarColor" not in styles:
+                  styles = re.sub(
+                      r'(<style[^>]*name="AppTheme\.NoActionBar"[^>]*>)',
+                      r'\1\n' + status_bar_items,
+                      styles,
+                  )
+                  styles = re.sub(
+                      r'(<style[^>]*name="AppTheme\.NoActionBarLaunch"[^>]*>)',
+                      r'\1\n' + status_bar_items,
+                      styles,
+                  )
+                  styles = re.sub(
+                      r'(<style[^>]*name="AppTheme"[^>]*>)',
+                      r'\1\n' + status_bar_items,
+                      styles,
+                  )
+              with open(styles_path, "w", encoding="utf-8") as f:
+                  f.write(styles)
+
+          # 3. Also enforce visible white Status Bar & dark icons inside MainActivity.java
+          main_java_files = glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True)
+          for java_path in main_java_files:
+              with open(java_path, "r", encoding="utf-8") as f:
+                  code = f.read()
+              if "setDecorFitsSystemWindows" not in code:
+                  pkg_match = re.search(r'(package\s+[\w.]+;)', code)
+                  pkg_line = pkg_match.group(1) if pkg_match else "package com.socialx.app;"
+                  updated = f"""{pkg_line}
+
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.WindowManager;
+          import androidx.core.graphics.Insets;
+          import androidx.core.view.ViewCompat;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {{
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {{
+                  super.onCreate(savedInstanceState);
+                  getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                  getWindow().setStatusBarColor(Color.WHITE);
+                  getWindow().setNavigationBarColor(Color.WHITE);
+                  WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+                  WindowInsetsControllerCompat controller =
+                      WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                  if (controller != null) {{
+                      controller.show(WindowInsetsCompat.Type.statusBars());
+                      controller.setAppearanceLightStatusBars(true);
+                      controller.setAppearanceLightNavigationBars(true);
+                  }}
+                  View content = findViewById(android.R.id.content);
+                  if (content != null) {{
+                      content.setBackgroundColor(Color.WHITE);
+                      ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {{
+                          Insets bars = insets.getInsets(
+                              WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                          );
+                          v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                          return insets;
+                      }});
+                  }}
+              }}
+          }}
+          """
+                  with open(java_path, "w", encoding="utf-8") as f:
+                      f.write(updated)
+          print("Manifest, styles.xml, and MainActivity updated.")
+          PYEOF
+
+      - name: Apply SocialX App Logo Icons
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PYEOF'
+          import os, glob
+          from PIL import Image
+
+          src_path = "public/pwa-512x512.png"
+          if not os.path.exists(src_path):
+              src_path = "public/assets/aistudio/file_000000005ce4920885e887aad16d973d_7fd1f599.png"
+          icon = Image.open(src_path).convert("RGBA")
+
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          fg_sizes = {
+              "mipmap-mdpi": 108,
+              "mipmap-hdpi": 162,
+              "mipmap-xhdpi": 216,
+              "mipmap-xxhdpi": 324,
+              "mipmap-xxxhdpi": 432,
+          }
+
+          res_dir = "android/app/src/main/res"
+          for folder, sz in sizes.items():
+              target_dir = os.path.join(res_dir, folder)
+              if os.path.isdir(target_dir):
+                  resized = icon.resize((sz, sz), Image.LANCZOS)
+                  resized.save(os.path.join(target_dir, "ic_launcher.png"))
+                  resized.save(os.path.join(target_dir, "ic_launcher_round.png"))
+
+          for folder, sz in fg_sizes.items():
+              target_dir = os.path.join(res_dir, folder)
+              if os.path.isdir(target_dir):
+                  canvas = Image.new("RGBA", (sz, sz), (0, 0, 0, 255))
+                  inner = int(sz * 0.72)
+                  resized = icon.resize((inner, inner), Image.LANCZOS)
+                  offset = (sz - inner) // 2
+                  canvas.paste(resized, (offset, offset), resized)
+                  canvas.save(os.path.join(target_dir, "ic_launcher_foreground.png"))
+
+          bg_xml = """<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#000000</color>
+          </resources>
+          """
+          bg_path = os.path.join(res_dir, "values", "ic_launcher_background.xml")
+          if os.path.isdir(os.path.dirname(bg_path)):
+              with open(bg_path, "w", encoding="utf-8") as f:
+                  f.write(bg_xml)
+
+          print("SocialX launcher icons applied.")
+          PYEOF
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Build APK
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SocialX-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
